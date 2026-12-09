@@ -6,7 +6,7 @@ service cloud.firestore {
 
     function signed()   { return request.auth != null && request.auth.token.email_verified == true; }
     function em()       { return request.auth.token.email.lower(); }
-    function isOwner()  { return signed() && em() in ['luuhuong.dhnv@gmail.com']; }
+    function isOwner()  { return signed() && em() in ['luuhuong.dhnv@gmail.com', 'luuhuong.nnpl@gmail.com']; }
     function hasAcc()   { return signed() && exists(/databases/$(db)/documents/allow/$(em())); }
     function acc()      { return get(/databases/$(db)/documents/allow/$(em())).data; }
     function role()     { return isOwner() ? 'admin' : (hasAcc() ? acc().role : 'none'); }
