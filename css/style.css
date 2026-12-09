@@ -319,3 +319,18 @@ div:not(.cards)>.add-folder{min-height:0;width:auto;padding:8px 16px;border-radi
 .doc-note{font-size:12.5px;color:#475569;background:#f8fafc;border-left:3px solid var(--gold);padding:4px 8px;margin-top:6px}
 @media (max-width:600px){.grid2{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
 .inbox-item code{font:12.5px/1.5 var(--sans);word-break:break-word}
+
+/* Tự phân loại văn bản + nhắc hạn */
+.st-chip.info{background:#e8eef7;color:#334e7a}
+.st-chip.soon{background:#fde7c7;color:#9a3412}
+.cat .n.alert{background:var(--err);color:#fff}
+.pl-box{border:1px solid var(--line);border-left:4px solid var(--gold);background:#fffbeb;border-radius:4px;padding:8px 12px;margin:8px 0 12px;font-size:13.5px}
+.pl-box.tk{border-left-color:var(--err);background:#fdf2f1}
+.pl-box.db{border-left-color:#64748b;background:#f8fafc}
+.pl-why{font-size:12.5px;color:var(--muted);margin-top:4px}
+.pl-cau{margin:6px 0 0;padding-left:18px;font-size:13px;color:#334155}
+.pl-cau li{margin:2px 0}
+.warnc{color:#9a3412}
+.box.remind .box-title{border-left-color:var(--err);color:var(--err)}
+.tbl tr.soon td{background:#fff7ed}
+.tbl tr.soon td:first-child{color:#9a3412;font-weight:700}

@@ -71,4 +71,71 @@ t('Tìm không dấu, cụm từ, chấm điểm', () => {
   assert.ok(P.snippet(q, 'abc kiểm điểm def').includes('kiểm điểm'));
   assert.ok(P.score(P.makeQuery('45-kh/đu'), 'x', '45-KH/ĐU', '') > 0);
 });
+
+/* ===== Phân loại cần triển khai / để biết ===== */
+const kh = `ĐẢNG BỘ HỌC VIỆN HÀNH CHÍNH
+VÀ QUẢN TRỊ CÔNG
+Số 52-KH/ĐU
+Hà Nội, ngày 05 tháng 12 năm 2026
+KẾ HOẠCH
+tổ chức kiểm điểm, đánh giá, xếp loại năm 2026
+Căn cứ Quy định số 124-QĐ/TW ...
+III. TỔ CHỨC THỰC HIỆN
+1. Các chi bộ trực thuộc tổ chức kiểm điểm tập thể và cá nhân, hoàn thành trước ngày 20/12/2026.
+2. Chi bộ báo cáo kết quả về Văn phòng Đảng ủy trước ngày 25 tháng 12 năm 2026.
+Nơi nhận:
+- Các chi bộ trực thuộc,
+- Lưu VP.`;
+t('Kế hoạch giao việc → Cần triển khai, hạn sớm nhất, nơi báo cáo', () => {
+  const info = P.analyze(kh, 'a.pdf');
+  const r = P.classify(kh, info);
+  assert.strictEqual(r.kq, 'trienkhai', JSON.stringify(r));
+  assert.strictEqual(r.han, '2026-12-20');
+  assert.ok(/Văn phòng Đảng ủy/.test(r.noiGui), r.noiGui);
+  assert.ok(/Các chi bộ trực thuộc tổ chức kiểm điểm/.test(r.viec), r.viec);
+  assert.ok(/CẦN TRIỂN KHAI · hạn 20\/12\/2026/.test(r.ghiChu), r.ghiChu);
+});
+
+const cv = `ĐẢNG ỦY HỌC VIỆN
+Số 310-CV/ĐU
+V/v đăng ký nhu cầu học lý luận chính trị
+Kính gửi: Các chi bộ trực thuộc
+Để chuẩn bị mở lớp, Đảng ủy đề nghị các chi bộ rà soát, lập danh sách đảng viên có nhu cầu, gửi về Ban Tổ chức chậm nhất ngày 15/01.`;
+t('Công văn đề nghị, hạn không ghi năm → năm sau ngày văn bản', () => {
+  const r = P.classify(cv, { loai: 'Công văn', ngay: '2026-12-08' });
+  assert.strictEqual(r.kq, 'trienkhai');
+  assert.strictEqual(r.han, '2027-01-15');
+  assert.ok(/^Ban Tổ chức/.test(r.noiGui), r.noiGui);
+  assert.ok(/đề nghị các chi bộ rà soát/.test(r.viec), r.viec);
+});
+
+const tb = `ĐẢNG ỦY HỌC VIỆN
+Số 88-TB/ĐU
+THÔNG BÁO
+kết quả Hội nghị Ban Chấp hành Đảng bộ lần thứ 12
+Ngày 01/12/2026, Ban Chấp hành Đảng bộ đã họp, thống nhất thông qua báo cáo tình hình năm 2026.
+Đảng ủy thông báo kết quả để các đồng chí đảng viên được biết.
+Nơi nhận: - Các chi bộ (để biết), - Lưu VP.`;
+t('Thông báo kết quả → Để biết', () => {
+  const r = P.classify(tb, { loai: 'Thông báo', ngay: '2026-12-02' });
+  assert.strictEqual(r.kq, 'debiet', JSON.stringify(r));
+  assert.strictEqual(r.viec, '');
+  assert.ok(/ĐỂ BIẾT/.test(r.ghiChu));
+});
+
+t('Giấy mời → Cần triển khai, hạn = ngày họp', () => {
+  const gm = 'GIẤY MỜI\nĐảng ủy trân trọng kính mời đồng chí Bí thư chi bộ dự Hội nghị quán triệt Nghị quyết vào 8h00 ngày 15/12/2026 tại Hội trường A. Đề nghị các đồng chí tham dự đầy đủ.';
+  const r = P.classify(gm, { loai: 'Giấy mời', ngay: '2026-12-09' });
+  assert.strictEqual(r.kq, 'trienkhai'); assert.strictEqual(r.han, '2026-12-15');
+});
+
+t('Không có chữ → chưa rõ', () => {
+  assert.strictEqual(P.classify('', {}).kq, 'chuaro');
+});
+
+t('Mẫu hạn khác: "chậm nhất vào ngày 3 tháng 1 năm 2027", "hạn nộp: 10/12"', () => {
+  assert.strictEqual(P.findHan('gửi chậm nhất vào ngày 3 tháng 1 năm 2027', '2026-12-01'), '2027-01-03');
+  assert.strictEqual(P.findHan('Hạn nộp: 10/12', '2026-12-01'), '2026-12-10');
+  assert.strictEqual(P.findHan('ngày 05/12/2026 Đảng ủy họp', '2026-12-01'), '');
+});
 console.log(`\n${n} nhóm kiểm thử đạt.`);

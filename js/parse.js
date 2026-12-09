@@ -173,6 +173,93 @@
     return info;
   }
 
+  /* ===== Phân loại: văn bản CẦN TRIỂN KHAI hay chỉ ĐỂ BIẾT =====
+     Chấm điểm theo từ khóa (sửa/bổ sung trong PL_RULES). Đủ ngưỡng → "Cần triển khai". Chỉ là gợi ý, người nhập xác nhận. */
+  var PL_NGUONG = 3;
+  var PL_RULES = [
+    // [điểm, mẫu (chữ không dấu, viết thường), lý do hiển thị]
+    [3, /chi bo can (thuc hien|trien khai|to chuc)/, 'Chi bộ cần thực hiện'],
+    [3, /(de nghi|yeu cau|giao) (cac |moi )?(dong chi bi thu |cap uy |)?(chi bo|dang bo bo phan)/, 'Đề nghị/yêu cầu các chi bộ'],
+    [3, /cac chi bo (truc thuoc )?(can |co trach nhiem |chu dong |khan truong |nghiem tuc )?(to chuc |trien khai |thuc hien |quan triet |xay dung |bao cao |gui |hoan thanh |dang ky |cu )/, 'Giao việc cho các chi bộ'],
+    [3, /(bao cao|gui|nop)( ket qua| ve| danh sach| ban| ho so)?[^.;\n]{0,60}? ve (dang uy|van phong dang uy|ban to chuc|ban tuyen giao|uy ban kiem tra|ban thuong vu|thuong truc dang uy|chi uy)/, 'Báo cáo/gửi về cấp ủy'],
+    [2, /to chuc thuc hien|trien khai thuc hien|thuc hien nghiem tuc|quan triet,? trien khai/, 'Tổ chức thực hiện'],
+    [1, /trien khai/, 'Có từ "triển khai"'],
+    [1, /kinh gui:?\s*(cac )?chi bo|noi nhan:?[^]{0,80}cac chi bo/, 'Gửi tới các chi bộ'],
+    [2, /kinh moi|trieu tap|de nghi (cac )?dong chi (tham du|du hop|co mat)/, 'Mời/triệu tập dự họp'],
+    [-2, /(gui|de) (de )?biet|de nam (duoc|thong tin)|de theo doi|thong bao ket qua|ban tin/, 'Ghi "để biết"/thông báo kết quả']
+  ];
+  var PL_LOAI = { 'Kế hoạch': 1, 'Hướng dẫn': 1, 'Chỉ thị': 1, 'Công văn': 1, 'Giấy mời': 2, 'Thông báo': -1, 'Báo cáo': -1 };
+
+  /** Hạn: "trước ngày 20/12/2026", "chậm nhất ngày 20 tháng 12", "hạn cuối 20/12"... Trả 'YYYY-MM-DD' hoặc ''. */
+  function findHan(text, ngayVB) {
+    var f = fold(text).replace(/\s+/g, ' ');
+    var re = /(truoc ngay|cham nhat (la |vao |trong |truoc )?(ngay )?|han (cuoi|chot|nop)?:? ?(la |vao )?(ngay )?|thoi han:? ?(ngay )?|truoc|den het ngay|trong ngay)\s*(\d{1,2})\s*(?:[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{4}))?|thang (\d{1,2})(?:,? nam (\d{4}))?)/g;
+    var m, out = [], baseY = ngayVB ? +ngayVB.slice(0, 4) : new Date().getFullYear();
+    while ((m = re.exec(f))) {
+      var d = +m[8], mo = +(m[9] || m[11]), y = +(m[10] || m[12] || 0);
+      if (!mo || d < 1 || d > 31 || mo < 1 || mo > 12) continue;
+      if (!y) { y = baseY; if (ngayVB && (y + '-' + pad(mo) + '-' + pad(d)) < ngayVB) y++; }
+      if (y < 2000 || y > 2100) continue;
+      out.push(y + '-' + pad(mo) + '-' + pad(d));
+    }
+    if (!out.length) return '';
+    // nhiều mốc → lấy mốc sớm nhất không trước ngày văn bản
+    out.sort();
+    for (var i = 0; i < out.length; i++) if (!ngayVB || out[i] >= ngayVB) return out[i];
+    return out[out.length - 1];
+  }
+
+  /** Câu nêu việc phải làm (giữ nguyên chữ có dấu của văn bản). */
+  function findViec(text) {
+    var body = String(text || '').replace(/\r/g, '');
+    var noi = body.search(/\n\s*N[ơo]i nh[ậa]n\s*:/i); if (noi > 200) body = body.slice(0, noi);
+    var sents = body.replace(/\n(?![-–+•]|\d+[.)]|[a-zđ]\))/g, ' ').replace(/([.;:])\s+/g, '$1\n').split(/\n/).map(clean).filter(function (s) { return s.length > 15; });
+    var re = /de nghi|yeu cau|chi bo can|cac chi bo (truc thuoc )?(can |co trach nhiem |chu dong )?(to chuc|trien khai|thuc hien|quan triet|xay dung|bao cao|gui|hoan thanh|dang ky|cu)|bao cao[^.]{0,60} ve|gui ve|truoc ngay|cham nhat/;
+    var hits = [];
+    for (var i = 0; i < sents.length && hits.length < 3; i++) {
+      var s = sents[i], fs = fold(s);
+      if (/^(can cu|kinh gui|noi nhan)/.test(fs)) continue;
+      if (re.test(fs)) hits.push(s.length > 240 ? s.slice(0, 240).replace(/\s+\S*$/, '') + '…' : s);
+    }
+    return hits;
+  }
+
+  /** Nơi nhận báo cáo/kết quả: "… về Văn phòng Đảng ủy". */
+  function findNoiGui(text) {
+    var m = String(text || '').match(/(?:b[áa]o c[áa]o|g[ửu]i|n[ộo]p)[^.;\n]{0,60}?\sv[ềe]\s+((?:V[ăa]n ph[òo]ng|Ban|[ĐD][ảa]ng [ủu]y|[ỦU]y ban|Th[ưu][ờo]ng tr[ựu]c|Chi [ủu]y)[^.;,\n(]{0,60})/);
+    return m ? clean(m[1]).replace(/\s+(tr[ưu][ớo]c|ch[ậa]m nh[ấa]t|tr[ưu]a|trong|qua|theo)\b.*$/i, '') : '';
+  }
+
+  /** Kết quả: { kq: 'trienkhai'|'debiet'|'chuaro', diem, lyDo[], han, viec, cau[], noiGui, ghiChu } */
+  function classify(text, info) {
+    info = info || {};
+    var src = String(text || '');
+    if (src.replace(/\s+/g, '').length < 40) {
+      return { kq: 'chuaro', diem: 0, lyDo: ['Chưa đọc được chữ trong văn bản'], han: '', viec: '', cau: [], noiGui: '', ghiChu: '' };
+    }
+    var f = fold(src).replace(/\s+/g, ' '), diem = 0, lyDo = [];
+    PL_RULES.forEach(function (r) { if (r[1].test(f)) { diem += r[0]; lyDo.push(r[2] + (r[0] > 0 ? ' (+' : ' (') + r[0] + ')'); } });
+    var lw = PL_LOAI[info.loai];
+    if (lw) { diem += lw; lyDo.push('Loại: ' + info.loai + (lw > 0 ? ' (+' : ' (') + lw + ')'); }
+    var han = findHan(src, info.ngay);
+    if (!han && info.loai === 'Giấy mời') { // ngày họp trong giấy mời = hạn
+      var mi = fold(src).replace(/\s+/g, ' ').search(/kinh moi|trieu tap/);
+      if (mi >= 0) { var hn = findNgay(fold(src).replace(/\s+/g, ' ').slice(mi)); if (hn && (!info.ngay || hn >= info.ngay)) han = hn; }
+    }
+    if (han) { diem += 3; lyDo.push('Có thời hạn (+3)'); }
+    var cau = findViec(src), noiGui = findNoiGui(src);
+    var kq = diem >= PL_NGUONG ? 'trienkhai' : 'debiet';
+    var viec = '';
+    if (kq === 'trienkhai') {
+      viec = cau.length ? cau[0] : 'Triển khai ' + ((info.loai ? info.loai.toLowerCase() + ' ' : '') + (info.trichYeu || '')).trim();
+      if (viec.length > 200) viec = viec.slice(0, 200).replace(/\s+\S*$/, '') + '…';
+    }
+    var ghi = kq === 'trienkhai'
+      ? 'Tự phân loại: CẦN TRIỂN KHAI' + (han ? ' · hạn ' + han.split('-').reverse().join('/') : ' · chưa thấy hạn') + (noiGui ? ' · gửi/báo cáo về ' + noiGui : '')
+      : 'Tự phân loại: ĐỂ BIẾT (không thấy yêu cầu Chi bộ thực hiện)';
+    return { kq: kq, diem: diem, lyDo: lyDo, han: han, viec: viec, cau: cau, noiGui: noiGui, ghiChu: ghi };
+  }
+
   /** Tên tệp chuẩn: 2026-12-05_45-KH-ĐU_Trích yếu.pdf */
   function standardName(info, ext) {
     var parts = [];
@@ -217,6 +304,7 @@
   return {
     ABBR: ABBR, LOAI_LIST: LOAI_LIST, fold: fold, findKyHieu: findKyHieu, findNgay: findNgay,
     findTieuDe: findTieuDe, findCoQuan: findCoQuan, suggestCat: suggestCat, analyze: analyze,
-    standardName: standardName, makeQuery: makeQuery, score: score, snippet: snippet
+    standardName: standardName, makeQuery: makeQuery, score: score, snippet: snippet,
+    classify: classify, findHan: findHan, findViec: findViec, findNoiGui: findNoiGui, PL_RULES: PL_RULES, PL_NGUONG: PL_NGUONG
   };
 });
