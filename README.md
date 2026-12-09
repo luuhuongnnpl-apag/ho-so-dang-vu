@@ -10,7 +10,7 @@ Web quản lý văn bản đảng của Chi bộ: **nhận văn bản mới** (k
 
 | Cấp | Xem các mục | Ghi chú |
 |---|---|---|
-| Quản trị viên | Tất cả (trừ 5, 6) | `luuhuong.dhnv@gmail.com` là quản trị viên gốc |
+| Quản trị viên | Tất cả (trừ 5, 6) | `luuhuong.dhnv@gmail.com`, `luuhuong.nnpl@gmail.com` là quản trị viên gốc |
 | Chi ủy | Tất cả (trừ 5, 6) | |
 | Đảng viên | 9, 10, 12, 14, 15, 16 | + mục cấp thêm từng người (vd 11) |
 

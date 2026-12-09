@@ -10,8 +10,8 @@ window.PN_CONFIG = {
     appId: "1:685136725866:web:f0f9e344783cf6efc28713"
   },
 
-  // Tài khoản chủ thư mục Drive = quản trị viên gốc (phải trùng với firestore.rules)
-  OWNER_EMAILS: ["luuhuong.dhnv@gmail.com"],
+  // Quản trị viên gốc (phải trùng với isOwner() trong firestore.rules). Chủ thư mục Drive: luuhuong.dhnv
+  OWNER_EMAILS: ["luuhuong.dhnv@gmail.com", "luuhuong.nnpl@gmail.com"],
 
   // Thư mục "HỒ SƠ ĐẢNG VỤ 2025-2027"
   DRIVE_ROOT: "1nAQmb48CsFn2SoE2fY0puWkV4gFYNMuX",
