@@ -2,12 +2,12 @@
    Sau khi tạo dự án Firebase riêng, dán khối firebaseConfig vào FIREBASE (xem README, bước 2). */
 window.PN_CONFIG = {
   FIREBASE: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+    apiKey: "AIzaSyBgKWBEEAY_KdJot_tXa-Pgr6nz1cZnyQg",
+    authDomain: "hsdangvu.firebaseapp.com",
+    projectId: "hsdangvu",
+    storageBucket: "hsdangvu.firebasestorage.app",
+    messagingSenderId: "685136725866",
+    appId: "1:685136725866:web:f0f9e344783cf6efc28713"
   },
 
   // Tài khoản chủ thư mục Drive = quản trị viên gốc (phải trùng với firestore.rules)
