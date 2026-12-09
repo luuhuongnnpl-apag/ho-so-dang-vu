@@ -12,6 +12,20 @@
   function status(t, err) { var el = $('status'); el.textContent = t || ''; el.className = 'status' + (err ? ' e' : ''); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  var NGUOI_MAC_DINH = C.NGUOI_PHU_TRACH || 'Quản trị viên';
+  function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  /** 'qua' = quá hạn, 'gan' = đến hạn trong NHAC_HAN_NGAY ngày, '' = còn xa / không có hạn / đã xong */
+  function hanState(d) {
+    if (!d.tk || !d.tk.can || d.tk.xong || !d.tk.han) return '';
+    var t = today();
+    if (d.tk.han < t) return 'qua';
+    return d.tk.han <= addDays(t, C.NHAC_HAN_NGAY || 3) ? 'gan' : '';
+  }
+  function canNhac() { return allDocs().filter(function (d) { return hanState(d); }); }
+  function nhacText(n) {
+    var q = n.filter(function (d) { return hanState(d) === 'qua'; }).length, g = n.length - q;
+    return (q ? q + ' việc quá hạn' : '') + (q && g ? ', ' : '') + (g ? g + ' việc đến hạn trong ' + (C.NHAC_HAN_NGAY || 3) + ' ngày tới' : '');
+  }
   function vnDate(iso) { if (!iso) return ''; var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
   function fmtSize(b) { b = +b || 0; if (!b) return ''; return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   function catOf(no) { for (var i = 0; i < C.CATEGORIES.length; i++) if (C.CATEGORIES[i].no === no) return C.CATEGORIES[i]; return null; }
@@ -107,7 +121,11 @@
       return db.collection('docs').where('cat', '==', c.no).get().then(function (qs) {
         qs.forEach(function (s) { var d = s.data(); d.id = s.id; S.docs[s.id] = d; });
       });
-    })).then(function () { status(''); renderNav(); renderStats(); });
+    })).then(function () {
+      var n = canNhac();
+      status(n.length ? 'Nhắc hạn: ' + nhacText(n) + ' — xem mục Việc cần triển khai.' : '', n.some(function (d) { return hanState(d) === 'qua'; }));
+      renderNav(); renderStats();
+    });
   }
   function allDocs() { return Object.keys(S.docs).map(function (k) { return S.docs[k]; }); }
   function loadTexts() {
@@ -160,7 +178,7 @@
     var html = '<button class="cat home' + (!h ? ' on' : '') + '" data-go="">Trang chủ</button>';
     if (canWrite()) html += '<button class="cat' + (h === 'nhan' ? ' on' : '') + '" data-go="nhan"><span class="dot" style="background:var(--forest)"></span><span class="nm"><b>Nhận văn bản mới</b></span></button>';
     var open = allDocs().filter(function (d) { return d.tk && d.tk.can && !d.tk.xong; }).length;
-    html += '<button class="cat' + (h === 'viec' ? ' on' : '') + '" data-go="viec"><span class="dot" style="background:var(--gold)"></span><span class="nm">Việc cần triển khai</span>' + (open ? '<span class="n">' + open + '</span>' : '') + '</button>';
+    html += '<button class="cat' + (h === 'viec' ? ' on' : '') + '" data-go="viec"><span class="dot" style="background:var(--gold)"></span><span class="nm">Việc cần triển khai</span>' + (open ? '<span class="n' + (canNhac().length ? ' alert" title="' + esc(nhacText(canNhac())) : '') + '">' + open + '</span>' : '') + '</button>';
     if (isAdmin()) html += '<button class="cat' + (h === 'quantri' ? ' on' : '') + '" data-go="quantri"><span class="dot" style="background:#64748b"></span><span class="nm">Quản trị</span></button>';
     var counts = {};
     allDocs().forEach(function (d) { counts[d.cat] = (counts[d.cat] || 0) + 1; });
@@ -190,10 +208,10 @@
 
   /* ================= Danh sách văn bản ================= */
   function taskChip(d) {
-    if (!d.tk || !d.tk.can) return '';
+    if (!d.tk || !d.tk.can) return d.pl && d.pl.kq === 'debiet' ? '<span class="st-chip info">Để biết</span>' : '';
     if (d.tk.xong) return '<span class="st-chip on">Đã triển khai</span>';
-    var late = d.tk.han && d.tk.han < today();
-    return '<span class="st-chip ' + (late ? 'off' : 'mid') + '">' + (late ? 'Quá hạn ' : 'Hạn ') + esc(vnDate(d.tk.han) || 'chưa đặt') + '</span>';
+    var h = hanState(d);
+    return '<span class="st-chip ' + (h === 'qua' ? 'off' : h === 'gan' ? 'off soon' : 'mid') + '">' + (h === 'qua' ? 'Quá hạn ' : h === 'gan' ? 'Sắp đến hạn ' : 'Hạn ') + esc(vnDate(d.tk.han) || 'chưa đặt') + '</span>';
   }
   function rowsHtml(docs, opt) {
     opt = opt || {};
@@ -216,7 +234,7 @@
     return '<div class="filters" id="' + id + '"><label>Loại <select data-f="loai"><option value="">Tất cả</option>' + opt(loai) + '</select></label>' +
       '<label>Năm <select data-f="nam"><option value="">Tất cả</option>' + Object.keys(years).sort().reverse().map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' +
       '<label>Hướng <select data-f="huong"><option value="">Tất cả</option><option value="den">Văn bản đến</option><option value="di">Văn bản đi</option><option value="noibo">Nội bộ</option></select></label>' +
-      '<label>Triển khai <select data-f="tk"><option value="">Tất cả</option><option value="mo">Chưa xong</option><option value="xong">Đã xong</option></select></label><span class="sp"></span></div>';
+      '<label>Triển khai <select data-f="tk"><option value="">Tất cả</option><option value="mo">Chưa xong</option><option value="xong">Đã xong</option><option value="debiet">Chỉ để biết</option></select></label><span class="sp"></span></div>';
   }
   function applyFilter(docs, bar) {
     var f = {}; bar.querySelectorAll('select').forEach(function (s) { f[s.dataset.f] = s.value; });
@@ -226,6 +244,7 @@
       if (f.huong && d.huong !== f.huong) return false;
       if (f.tk === 'mo' && !(d.tk && d.tk.can && !d.tk.xong)) return false;
       if (f.tk === 'xong' && !(d.tk && d.tk.xong)) return false;
+      if (f.tk === 'debiet' && !(d.pl && d.pl.kq === 'debiet' && !(d.tk && d.tk.can))) return false;
       return true;
     });
   }
@@ -247,6 +266,13 @@
     var recent = all.slice().sort(function (a, b) { return (b.createdISO || b.modified || '') < (a.createdISO || a.modified || '') ? -1 : 1; }).slice(0, 8);
     var h = '';
     if (!all.length) h += box('Bắt đầu', '<p class="hint">' + (isAdmin() ? 'Chưa có dữ liệu. Vào <a href="#quantri">Quản trị</a> → "Đồng bộ từ Drive" để nạp các văn bản đang có, sau đó dùng "Nhận văn bản mới" cho văn bản về sau.' : 'Chưa có văn bản nào trong các mục đồng chí được xem.') + '</p>');
+    var nhac = canNhac();
+    if (nhac.length) {
+      h += '<section class="box remind"><h3 class="box-title">Nhắc hạn: ' + esc(nhacText(nhac)) + '</h3>' +
+        '<table class="tbl"><tbody>' + nhac.sort(function (a, b) { return a.tk.han < b.tk.han ? -1 : 1; }).map(function (d) {
+          return '<tr class="' + (hanState(d) === 'qua' ? 'late' : 'soon') + '"><td>' + esc(vnDate(d.tk.han)) + '</td><td>' + esc(d.tk.viec || '(chưa ghi)') + '</td><td><a href="#" data-doc="' + esc(d.id) + '">' + esc(d.kyHieu || docTitle(d)) + '</a></td><td>' + esc(d.tk.nguoi || '') + '</td></tr>';
+        }).join('') + '</tbody></table><div class="page-tools"><button data-go="viec">Mở Việc cần triển khai</button></div></section>';
+    }
     if (open.length) h += box('Việc cần triển khai sắp đến hạn', rowsHtml(open), '<div class="page-tools"><button data-go="viec">Xem tất cả</button></div>');
     h += box('Các mục hồ sơ', cards);
     if (recent.length) h += box('Văn bản mới cập nhật', rowsHtml(recent, { where: true }));
@@ -306,8 +332,8 @@
     var rows = function (l) {
       if (!l.length) return '<p class="empty">Không có.</p>';
       return '<table class="tbl"><thead><tr><th>Hạn</th><th>Việc phải làm</th><th>Theo văn bản</th><th>Phụ trách</th><th></th></tr></thead><tbody>' + l.map(function (d) {
-        var late = !d.tk.xong && d.tk.han && d.tk.han < today();
-        return '<tr' + (late ? ' class="late"' : '') + '><td>' + esc(vnDate(d.tk.han) || '—') + '</td><td>' + esc(d.tk.viec || '(chưa ghi)') + '</td><td><a href="#" data-doc="' + esc(d.id) + '">' + esc(d.kyHieu || docTitle(d)) + '</a></td><td>' + esc(d.tk.nguoi || '') + '</td><td>' +
+        var hs = hanState(d);
+        return '<tr' + (hs === 'qua' ? ' class="late"' : hs === 'gan' ? ' class="soon"' : '') + '><td>' + esc(vnDate(d.tk.han) || '—') + '</td><td>' + esc(d.tk.viec || '(chưa ghi)') + '</td><td><a href="#" data-doc="' + esc(d.id) + '">' + esc(d.kyHieu || docTitle(d)) + '</a></td><td>' + esc(d.tk.nguoi || '') + '</td><td>' +
           (canWrite() ? '<button class="sbtn" data-done="' + esc(d.id) + '">' + (d.tk.xong ? 'Mở lại' : 'Đã xong') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
     };
@@ -364,7 +390,10 @@
   }
   function bindFields(root, pre) {
     var cb = root.querySelector('#' + pre + 'tkCan');
-    cb.addEventListener('change', function () { root.querySelector('#' + pre + 'tkF').hidden = !cb.checked; });
+    cb.addEventListener('change', function () {
+      root.querySelector('#' + pre + 'tkF').hidden = !cb.checked;
+      var ng = root.querySelector('#' + pre + 'tkNguoi'); if (cb.checked && ng && !ng.value) ng.value = NGUOI_MAC_DINH;
+    });
   }
   function readFields(root, pre, base) {
     var v = function (n) { var el = root.querySelector('#' + pre + n); return el ? el.value.trim() : undefined; };
@@ -386,6 +415,7 @@
     var info = '<dl class="kv"><dt>Tệp</dt><dd>' + esc(d.name) + ' <span class="muted">' + esc(fmtSize(d.size)) + '</span></dd>' +
       '<dt>Nơi lưu</dt><dd>' + esc(catName(d.cat) + ((d.folderPath || []).length ? ' › ' + d.folderPath.join(' › ') : '')) + '</dd>' +
       (d.huong === 'den' ? '<dt>Số đến</dt><dd>' + esc(d.soDen || '—') + (d.ngayDen ? ' · ngày đến ' + esc(vnDate(d.ngayDen)) : '') + '</dd>' : '') +
+      (d.pl ? '<dt>Phân loại</dt><dd>' + (d.pl.kq === 'trienkhai' ? 'Cần triển khai' : 'Để biết') + (d.pl.goiY && d.pl.goiY !== d.pl.kq && d.pl.goiY !== 'chuaro' ? ' <span class="muted">(máy gợi ý ' + (d.pl.goiY === 'trienkhai' ? 'cần triển khai' : 'để biết') + ', người nhập đã sửa)</span>' : '') + '</dd>' : '') +
       (d.textState === 'none' ? '<dt>Nội dung</dt><dd class="muted">Chưa đọc được chữ (bản scan/ảnh) — chỉ tìm được theo thông tin nhập tay.</dd>' : '') + '</dl>';
     if (!canWrite()) {
       el.innerHTML = '<h3>' + esc(docTitle(d)) + '</h3>' + info + '<dl class="kv"><dt>Số, ký hiệu</dt><dd>' + esc(d.kyHieu || '—') + '</dd><dt>Ngày</dt><dd>' + esc(vnDate(d.ngay) || '—') + '</dd><dt>Cơ quan</dt><dd>' + esc(d.coQuan || '—') + '</dd>' +
@@ -398,6 +428,7 @@
       bindFields(el, 'e_');
       $('dSave').addEventListener('click', function () {
         var nd = readFields(el, 'e_', d); nd.id = d.id; nd.cat = d.cat;
+        if (d.pl) nd.pl = Object.assign({}, d.pl, { kq: nd.tk.can ? 'trienkhai' : 'debiet' });
         this.disabled = true;
         saveDoc(nd).then(function () { dlg.close(); renderStats(); route(); }, function (e) { $('dErr').textContent = e.message; $('dSave').disabled = false; });
       });
@@ -440,9 +471,27 @@
       }).catch(function (e) { it.msg = 'Không đọc được nội dung: ' + e.message; }).then(function () {
         it.info = P.analyze(it.text, file.name);
         it.info.sub = defaultSub(it.info.cat);
+        phanLoai(it);
         it.state = 'ready'; renderItem(it);
       });
     });
+  }
+  /** Tự phân loại cần triển khai / để biết và điền sẵn việc, hạn, người phụ trách, ghi chú. */
+  function phanLoai(it) {
+    var pl = it.pl = P.classify(it.text, it.info);
+    if (pl.kq === 'trienkhai') it.info.tk = { can: true, viec: pl.viec, han: pl.han, nguoi: NGUOI_MAC_DINH };
+    else it.info.tk = { can: false };
+    if (pl.kq !== 'chuaro') it.info.ghiChu = pl.ghiChu;
+  }
+  function plBanner(pl) {
+    if (!pl) return '';
+    if (pl.kq === 'chuaro') return '<div class="pl-box mid"><b>Chưa tự phân loại được</b> — chưa đọc được chữ. Đồng chí tự đánh dấu "cần Chi bộ triển khai" nếu cần.</div>';
+    var tk = pl.kq === 'trienkhai';
+    return '<div class="pl-box ' + (tk ? 'tk' : 'db') + '"><b>' + (tk ? 'Tự phân loại: CẦN TRIỂN KHAI' : 'Tự phân loại: ĐỂ BIẾT') + '</b>' +
+      (tk ? (pl.han ? ' · hạn <b>' + esc(vnDate(pl.han)) + '</b>' : ' · <span class="warnc">chưa thấy hạn, đồng chí điền tay</span>') + (pl.noiGui ? ' · gửi/báo cáo về ' + esc(pl.noiGui) : '') : '') +
+      '<div class="pl-why">Căn cứ: ' + esc(pl.lyDo.join('; ') || 'không có dấu hiệu giao việc') + ' — tổng ' + pl.diem + ' điểm (từ ' + P.PL_NGUONG + ' điểm là cần triển khai).</div>' +
+      (pl.cau.length ? '<ul class="pl-cau">' + pl.cau.map(function (c) { return '<li>“' + esc(c) + '”</li>'; }).join('') + '</ul>' : '') +
+      '<div class="pl-why">' + (tk ? 'Việc đã được điền sẵn bên dưới; khi bấm <b>Lưu vào hồ sơ</b> việc sẽ vào mục "Việc cần triển khai". Bỏ dấu tích nếu chỉ để biết.' : 'Đánh dấu "cần Chi bộ triển khai" nếu thực tế văn bản có giao việc.') + '</div></div>';
   }
   function defaultSub(cat) {
     var d = new Date();
@@ -460,7 +509,7 @@
     var pre = it.key + '_';
     el.innerHTML = head + (it.msg ? '<p class="hint warn">' + esc(it.msg) + '</p>' : '') +
       '<p class="hint">Mục gợi ý: <b>' + esc(catName(it.info.cat)) + '</b>' + (it.text ? ' · đọc được ' + it.text.length.toLocaleString('vi-VN') + ' ký tự' : '') + '</p>' +
-      fieldsHtml(it.info, pre) +
+      plBanner(it.pl) + fieldsHtml(it.info, pre) +
       '<label class="fld chk inline"><input type="checkbox" id="' + pre + 'rn" checked> Đổi tên tệp theo chuẩn: <code id="' + pre + 'nm"></code></label>' +
       '<p class="err" id="' + pre + 'err"></p><div class="dlg-act">' +
       (it.needOcr ? '<button class="btn" id="' + pre + 'ocr">Đọc lại (nhận dạng chữ)</button>' : '') +
@@ -477,7 +526,7 @@
         return D.ocrText(it.file);
       }).then(function (t) {
         it.text = t || ''; it.needOcr = false; it.msg = t ? '' : 'Drive không nhận dạng được chữ; đồng chí nhập tay.';
-        var keep = it.info; it.info = P.analyze(it.text, it.file.name); it.info.sub = keep.sub; it.state = 'ready'; renderItem(it);
+        var keep = it.info; it.info = P.analyze(it.text, it.file.name); it.info.sub = keep.sub; phanLoai(it); it.state = 'ready'; renderItem(it);
       }).catch(function (e) { it.state = 'ready'; it.msg = e.message; renderItem(it); });
     });
     $(pre + 'ok').addEventListener('click', function () {
@@ -497,7 +546,8 @@
           var d = Object.assign({}, f, {
             id: up.id, cat: f.cat, name: up.name, mime: up.mimeType, size: +up.size || it.file.size, link: up.webViewLink || '',
             modified: up.modifiedTime || new Date().toISOString(), folderPath: path, soDen: soDen, ngayDen: f.huong === 'den' ? today() : '',
-            textState: it.text ? 'ok' : 'none', createdISO: new Date().toISOString(), createdBy: S.user.email
+            textState: it.text ? 'ok' : 'none', createdISO: new Date().toISOString(), createdBy: S.user.email,
+            pl: { kq: f.tk.can ? 'trienkhai' : 'debiet', goiY: it.pl ? it.pl.kq : '', diem: it.pl ? it.pl.diem : 0, lyDo: it.pl ? it.pl.lyDo : [], xacNhan: S.user.email }
           });
           delete d.sub;
           return saveDoc(d, it.text || '').then(function () { return d; });

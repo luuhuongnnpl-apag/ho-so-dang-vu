@@ -47,6 +47,19 @@ Nhận văn bản mới → kéo thả tệp (PDF, Word, Excel, ảnh, bản sca
 - Bản scan, ảnh, Word `.doc` cũ: web nhờ Google Drive nhận dạng chữ tiếng Việt (tạo bản tạm rồi xóa ngay). Không đọc được thì nhập tay.
 - Thông tin tự nhận diện chỉ là gợi ý — **luôn kiểm tra trước khi lưu**.
 
+### Tự phân loại: cần triển khai hay để biết
+
+Đọc xong chữ, web chấm điểm theo từ khóa và hiện khung **Tự phân loại** kèm căn cứ và những câu giao việc trích từ văn bản:
+
+- Cộng điểm: "Chi bộ cần thực hiện", "đề nghị/yêu cầu các chi bộ", "các chi bộ tổ chức/triển khai/báo cáo…", "báo cáo/gửi về Đảng ủy, Văn phòng Đảng ủy, Ban…", "tổ chức thực hiện", "triển khai", có thời hạn ("trước ngày…", "chậm nhất ngày…", "hạn nộp…"), giấy mời/triệu tập; loại Kế hoạch, Hướng dẫn, Chỉ thị, Công văn, Giấy mời.
+- Trừ điểm: "để biết", "thông báo kết quả", bản tin; loại Thông báo, Báo cáo.
+- Từ **3 điểm** trở lên → **Cần triển khai**: tự tích ô triển khai, điền sẵn việc phải làm, hạn (mốc sớm nhất), người phụ trách **Quản trị viên**, ghi chú nơi gửi báo cáo. Bấm **Lưu vào hồ sơ** là việc vào mục "Việc cần triển khai".
+- Dưới 3 điểm → **Để biết**: không tạo việc, văn bản mang nhãn "Để biết" (lọc được bằng "Triển khai → Chỉ để biết").
+- Người nhập luôn sửa được trước khi lưu; web ghi lại gợi ý của máy và kết quả người xác nhận.
+- Sửa từ khóa/điểm: `PL_RULES`, `PL_LOAI`, `PL_NGUONG` trong `js/parse.js`. Người phụ trách mặc định và số ngày nhắc: `NGUOI_PHU_TRACH`, `NHAC_HAN_NGAY` trong `js/config.js`.
+
+**Nhắc hạn:** khi đăng nhập, web báo số việc quá hạn và đến hạn trong 3 ngày; trang chủ có khung "Nhắc hạn", số việc ở danh mục chuyển đỏ, bảng việc tô màu.
+
 Mỗi lần kết nối Drive có hiệu lực khoảng 1 giờ; hết hạn thì bấm "Kết nối Drive" lại.
 
 ## Thư mục mới trên Drive

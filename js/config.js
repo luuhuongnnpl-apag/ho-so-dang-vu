@@ -43,5 +43,9 @@ window.PN_CONFIG = {
   ROLE_LABEL: { admin: "Quản trị viên", chiuy: "Chi ủy", dangvien: "Đảng viên" },
 
   // Giới hạn chữ lưu để tìm toàn văn (mỗi văn bản)
-  TEXT_LIMIT: 60000
+  TEXT_LIMIT: 60000,
+
+  // Tự phân loại văn bản: người phụ trách mặc định khi tạo việc; nhắc trước hạn bao nhiêu ngày (sếp quyết 09/12/2026)
+  NGUOI_PHU_TRACH: "Quản trị viên",
+  NHAC_HAN_NGAY: 3
 };
