@@ -1,30 +1,67 @@
 # PHÚC NGUYÊN · HỒ SƠ ĐẢNG VỤ — Chi bộ Khoa Luật (2025-2027)
 
-Web tra cứu hồ sơ đảng vụ. Tài liệu **ở nguyên trên Google Drive** (thư mục `HỒ SƠ ĐẢNG VỤ 2025-2027`, không cần chia sẻ Drive cho từng người).
-Web trên GitHub Pages **không chứa dữ liệu**; máy chủ Google Apps Script kiểm tra tài khoản và quyền rồi mới trả danh mục/tệp.
+Web quản lý văn bản đảng của Chi bộ: **nhận văn bản mới** (kéo thả, tự đọc số ký hiệu, ngày, loại, cơ quan, trích yếu, gợi ý mục lưu rồi lưu thẳng vào đúng thư mục Drive), **tra cứu toàn văn** (gõ không dấu được), **theo dõi việc cần triển khai** theo hạn, **xuất Sổ công văn đến/đi** ra Excel.
+
+- Tệp gốc ở nguyên Google Drive của `luuhuong.dhnv@gmail.com` (thư mục `HỒ SƠ ĐẢNG VỤ 2025-2027`). Web không chép tệp đi đâu.
+- Firebase (dự án riêng) giữ: danh sách tài khoản, thông tin tra cứu của từng văn bản, chữ trích từ văn bản để tìm toàn văn, việc cần triển khai.
+- Mục **5. Sổ văn bản mật** và **6. Sổ ghi bảo vệ chính trị nội bộ**: không đồng bộ, không lưu, bị chặn cả ở luật Firestore.
 
 ## Phân quyền
-| Cấp | Ai | Được xem |
+
+| Cấp | Xem các mục | Ghi chú |
 |---|---|---|
-| Quản trị viên | đ/c Lưu Thị Thu Hương | Mục 1–4, 7–16 và tệp ở thư mục gốc |
-| Chi ủy | đ/c Oanh, đ/c An | Như quản trị viên |
-| Đảng viên | Các đồng chí còn lại | Mục 9, 10, 12, 14, 15, 16 |
-| Bổ sung | đ/c Nguyễn Hoàng Tố Linh | + Mục 11 (thu chi đảng) |
+| Quản trị viên | Tất cả (trừ 5, 6) | `luuhuong.dhnv@gmail.com` là quản trị viên gốc |
+| Chi ủy | Tất cả (trừ 5, 6) | |
+| Đảng viên | 9, 10, 12, 14, 15, 16 | + mục cấp thêm từng người (vd 11) |
 
-Mục **5. Sổ văn bản mật** và **6. Sổ ghi bảo vệ chính trị nội bộ** bị chặn ở máy chủ — không ai xem được qua web.
-Muốn đổi quyền: sửa `tiers` trong `CATEGORIES` (gas/Code.gs) rồi Triển khai lại.
+Ô "Được nhập văn bản" cho phép một tài khoản dùng trang Nhận văn bản (người đó còn cần quyền **sửa** thư mục trên Drive).
+Đổi bảng quyền: sửa `CATEGORIES` trong `js/config.js` **và** hàm `canCat` trong `firestore.rules` cho khớp.
 
-## Cài đặt máy chủ (1 lần, ~5 phút) — bằng tài khoản luuhuong.dhnv@gmail.com (chủ thư mục Drive)
-1. Vào https://script.google.com → **Dự án mới**, đặt tên "PN Ho so Dang vu".
-2. Dán toàn bộ `gas/Code.gs` vào tệp Code.gs. Bấm **+ → Tập lệnh**, đặt tên `Users`, dán nội dung tệp `Users.gs` (tệp riêng, **không** đưa lên GitHub). Lưu.
-3. Chọn hàm `kiemTraCauHinh` → **Chạy** → cấp quyền Google Drive. Nhật ký phải liệt kê đủ 14 mục và "Số tài khoản: 24".
-4. **Triển khai → Tùy chọn triển khai mới → Ứng dụng web**: Thực thi dưới dạng **Tôi**; Ai có quyền truy cập **Bất kỳ ai**. Sao chép link `/exec`.
-5. Dán link vào `js/config.js` (`GAS_URL`) và đẩy lên GitHub. Bật **Settings → Pages → Deploy from branch → main / root**.
+## Cài đặt (một lần, khoảng 20 phút) — làm bằng tài khoản `luuhuong.dhnv@gmail.com`
 
-Khi sửa Code.gs: **Triển khai → Quản lý triển khai → Chỉnh sửa → Phiên bản mới** (giữ nguyên link).
+1. **Tạo dự án Firebase riêng**: vào https://console.firebase.google.com → *Add project* → đặt tên (vd `pn-ho-so-dang-vu`) → có thể tắt Google Analytics → *Create*.
+2. **Lấy cấu hình web**: trong dự án → biểu tượng `</>` (*Add app → Web*) → đặt tên → *Register*. Sao chép các giá trị trong khối `firebaseConfig` dán vào `FIREBASE` trong `js/config.js`.
+   (Các giá trị này được phép công khai; dữ liệu được bảo vệ bằng luật Firestore ở bước 4.)
+3. **Bật đăng nhập Google**: *Build → Authentication → Get started → Sign-in method → Google → Enable* → *Save*.
+   Rồi *Settings → Authorized domains → Add domain* → `luuhuongnnpl-apag.github.io`.
+4. **Tạo cơ sở dữ liệu**: *Build → Firestore Database → Create database* → chọn vùng `asia-southeast1` → chế độ *production*.
+   Vào thẻ *Rules*, xóa hết, dán toàn bộ nội dung tệp `firestore.rules` → *Publish*.
+5. **Bật Google Drive API** cho dự án: mở https://console.cloud.google.com/apis/library/drive.googleapis.com (chọn đúng dự án vừa tạo ở góc trên) → *Enable*.
+6. **Màn hình xin quyền Google** (*APIs & Services → OAuth consent screen*, hoặc *Google Auth Platform* ở giao diện mới): chọn *External*, điền tên ứng dụng và email, rồi chuyển trạng thái sang **In production** (nếu để *Testing*, chỉ những Gmail được thêm làm *test user* mới đăng nhập được).
+   Vì web xin quyền Drive mà ứng dụng chưa được Google thẩm định, lần đầu bấm "Kết nối Drive" Google sẽ cảnh báo: bấm *Nâng cao / Advanced* → *Đi tới … (không an toàn)* → cho phép. Chỉ người nhập văn bản gặp bước này; đảng viên chỉ đăng nhập thì không.
+7. Đẩy `js/config.js` đã điền lên GitHub (GitHub Pages của repo đã bật sẵn). Mở https://luuhuongnnpl-apag.github.io/ho-so-dang-vu/.
 
-## Tài khoản
-- Tên đăng nhập: họ tên viết liền không dấu, chữ thường (vd `lengochung`). Mật khẩu ban đầu 6 số, cấp riêng từng người (tệp danh sách tài khoản).
-- Mỗi người tự **Đổi mật khẩu** trên web. Sai 5 lần → khóa 15 phút. Phiên đăng nhập 8 giờ.
-- Quên mật khẩu: trong Apps Script → Cài đặt dự án → Thuộc tính tập lệnh → xóa dòng `PW_<tên đăng nhập>` (trở về mật khẩu ban đầu).
-- Thêm/bớt đảng viên: sửa Users.gs (nhờ trợ lý sinh dòng mới) rồi triển khai phiên bản mới.
+## Dùng lần đầu
+
+1. Đăng nhập bằng `luuhuong.dhnv@gmail.com` → **Quản trị** → **Đồng bộ từ Drive** (nạp toàn bộ văn bản đang có, chỉ đọc, không sửa/xóa gì trên Drive).
+2. **Đọc nội dung các văn bản chưa đọc** để tìm được toàn văn. Đánh dấu "kèm nhận dạng chữ bản scan" nếu muốn đọc cả bản scan (chậm hơn).
+3. **Tài khoản**: thêm Gmail từng đồng chí, chọn cấp. Sau đó bấm **Cấp quyền xem trên Drive theo danh sách** để mỗi người mở được tệp (chỉ xem, đúng các mục theo cấp, không bao giờ cấp thư mục gốc hay mục 5, 6, không gửi thư báo). Khi bớt người, gỡ quyền của họ trực tiếp trên Drive.
+
+## Nhận văn bản mới
+
+Nhận văn bản mới → kéo thả tệp (PDF, Word, Excel, ảnh, bản scan) → web điền sẵn thông tin và mục lưu gợi ý → kiểm tra, sửa nếu cần → (tùy chọn) đánh dấu **Cần triển khai** kèm việc phải làm, hạn, người phụ trách → **Lưu vào hồ sơ**.
+
+- Văn bản đến: mặc định vào `3. SỔ CÔNG VĂN ĐẾN/<tháng.năm>`, tự cấp **số đến** theo năm.
+- Văn bản đi: mặc định vào `4. SỔ CÔNG VĂN ĐI/<năm>`.
+- Tên tệp chuẩn: `ngày_số-ký-hiệu_Loại Trích yếu.đuôi` (bỏ chọn nếu muốn giữ tên cũ).
+- Bản scan, ảnh, Word `.doc` cũ: web nhờ Google Drive nhận dạng chữ tiếng Việt (tạo bản tạm rồi xóa ngay). Không đọc được thì nhập tay.
+- Thông tin tự nhận diện chỉ là gợi ý — **luôn kiểm tra trước khi lưu**.
+
+Mỗi lần kết nối Drive có hiệu lực khoảng 1 giờ; hết hạn thì bấm "Kết nối Drive" lại.
+
+## Thư mục mới trên Drive
+
+Nếu tạo thêm thư mục cấp 1 trong `HỒ SƠ ĐẢNG VỤ 2025-2027`, thêm một dòng vào `CATEGORIES` (`js/config.js`) với `id` thư mục, số mục và cấp được xem; sửa `canCat` trong `firestore.rules` nếu đảng viên được xem. Khi đồng bộ, thư mục chưa khai báo sẽ được báo và bỏ qua.
+
+## Cấu trúc mã
+
+| Tệp | Nội dung |
+|---|---|
+| `index.html`, `css/style.css` | Giao diện (theo kiểu Phúc Nguyên Digital) |
+| `js/config.js` | Cấu hình Firebase, thư mục Drive, danh mục, phân quyền |
+| `js/app.js` | Ứng dụng: đăng nhập, danh mục, tìm kiếm, nhận văn bản, việc triển khai, quản trị |
+| `js/parse.js` | Nhận diện số ký hiệu, ngày, loại, cơ quan, trích yếu; gợi ý mục; tìm kiếm không dấu |
+| `js/extract.js` | Đọc chữ PDF/Word/Excel ngay trên máy |
+| `js/drive.js` | Gọi Google Drive API |
+| `firestore.rules` | Luật bảo vệ dữ liệu (dán vào Firebase) |
+| `tests/parse.test.js` | Kiểm thử bộ nhận diện: `node tests/parse.test.js` |

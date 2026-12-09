@@ -1,0 +1,50 @@
+rules_version = '2';
+// PHÚC NGUYÊN · HỒ SƠ ĐẢNG VỤ — luật bảo vệ dữ liệu (dán vào Firebase → Firestore → Rules)
+// Phân quyền phải khớp với CATEGORIES trong js/config.js.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signed()   { return request.auth != null && request.auth.token.email_verified == true; }
+    function em()       { return request.auth.token.email.lower(); }
+    function isOwner()  { return signed() && em() in ['luuhuong.dhnv@gmail.com']; }
+    function hasAcc()   { return signed() && exists(/databases/$(db)/documents/allow/$(em())); }
+    function acc()      { return get(/databases/$(db)/documents/allow/$(em())).data; }
+    function role()     { return isOwner() ? 'admin' : (hasAcc() ? acc().role : 'none'); }
+    function isAdmin()  { return role() == 'admin'; }
+
+    // Mục 5, 6 không bao giờ được lưu/đọc. Đảng viên: mục 9,10,12,14,15,16 + mục cấp thêm (extra).
+    function canCat(c) {
+      return c is int && c != 5 && c != 6 && (
+        role() in ['admin', 'chiuy'] ||
+        (role() == 'dangvien' && (c in [9, 10, 12, 14, 15, 16] || c in acc().get('extra', [])))
+      );
+    }
+    function canWrite() { return isAdmin() || (hasAcc() && acc().get('upload', false) == true); }
+
+    // Danh sách tài khoản được phép (id = email viết thường)
+    match /allow/{email} {
+      allow read: if isAdmin() || (signed() && email == em());
+      allow write: if isAdmin();
+    }
+
+    // Thông tin văn bản
+    match /docs/{id} {
+      allow read: if canCat(resource.data.cat);
+      allow create, update: if canWrite() && canCat(request.resource.data.cat);
+      allow delete: if isAdmin();
+    }
+
+    // Toàn văn (để tìm kiếm) — quyền như văn bản
+    match /noidung/{id} {
+      allow read: if canCat(resource.data.cat);
+      allow create, update: if canWrite() && canCat(request.resource.data.cat);
+      allow delete: if isAdmin();
+    }
+
+    // Bộ đếm số đến, nhật ký đồng bộ
+    match /meta/{id} {
+      allow read: if role() != 'none';
+      allow write: if canWrite();
+    }
+  }
+}
