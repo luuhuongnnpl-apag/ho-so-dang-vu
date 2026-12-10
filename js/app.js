@@ -114,7 +114,7 @@
       return db.collection('docs').where('cat', '==', c.no).get().then(function (qs) {
         qs.forEach(function (s) { var d = s.data(); d.id = s.id; S.docs[s.id] = d; });
       });
-    })).then(function () { return canManage() && window.PNQL ? window.PNQL.load() : null; })
+    })).then(function () { return (canManage() || S.role === 'dangphi') && window.PNQL ? window.PNQL.load(S.role) : null; })
       .then(function () { status(''); renderNav(); renderStats(); });
   }
   function allDocs() { return Object.keys(S.docs).map(function (k) { return S.docs[k]; }); }
@@ -158,7 +158,9 @@
     if (h === 'nhan') return pageInbox();
     if (h === 'viec') return pageTasks();
     if (h === 'quantri') return pageAdmin();
-    if (/^(thongke|dangvien|ktgs)$/.test(h)) return canManage() ? window.PNQL.page(h) : pageHome();
+    if (S.role === 'dangphi') return window.PNQL.page('dangphi');
+    if (/^(thongke|dangvien|ktgs|hoatdong|kekhai|dangphi|xacnhan)$/.test(h)) return canManage() ? window.PNQL.page(h) : pageHome();
+    if (h === 'nuocngoai') return isAdmin() ? window.PNQL.page(h) : pageHome();
     pageHome();
   }
   window.addEventListener('hashchange', function () { if (S.role) route(); });
@@ -166,15 +168,20 @@
 
   function renderNav() {
     var h = decodeURIComponent(location.hash.slice(1));
+    if (S.role === 'dangphi') { $('catNav').innerHTML = '<button class="cat on" data-go="dangphi"><span class="nm"><b>Sổ đảng phí</b></span></button>'; return; }
     var html = '<button class="cat home' + (!h ? ' on' : '') + '" data-go="">Trang chủ</button>';
     if (canWrite()) html += '<button class="cat' + (h === 'nhan' ? ' on' : '') + '" data-go="nhan"><span class="dot" style="background:var(--forest)"></span><span class="nm"><b>Nhận văn bản mới</b></span></button>';
     var open = allDocs().filter(function (d) { return d.tk && d.tk.can && !d.tk.xong; }).length;
     html += '<button class="cat' + (h === 'viec' ? ' on' : '') + '" data-go="viec"><span class="dot" style="background:var(--gold)"></span><span class="nm">Việc cần triển khai</span>' + (open ? '<span class="n">' + open + '</span>' : '') + '</button>';
     if (canManage()) {
       var nw = window.PNQL.openWarnings();
+      var dpw = window.PNQL.dpWarn ? window.PNQL.dpWarn() : 0;
+      var it = function (k, t, n) { return '<button class="cat' + (h === k ? ' on' : '') + '" data-go="' + k + '"><span class="dot" style="background:#b91c1c"></span><span class="nm">' + t + '</span>' + (n ? '<span class="n red">' + n + '</span>' : '') + '</button>'; };
+      html += it('kekhai', '<b>Số liệu kê khai theo kỳ</b>') + it('dangphi', 'Sổ đảng phí', dpw) + (isAdmin() ? it('nuocngoai', 'Đi nước ngoài, nhân thân') : '') + it('xacnhan', 'Xác nhận thông tin');
       html += '<button class="cat' + (h === 'thongke' ? ' on' : '') + '" data-go="thongke"><span class="dot" style="background:#b91c1c"></span><span class="nm"><b>Thống kê đảng viên</b></span>' + (nw ? '<span class="n red">' + nw + '</span>' : '') + '</button>' +
         '<button class="cat' + (h === 'dangvien' ? ' on' : '') + '" data-go="dangvien"><span class="dot" style="background:#b91c1c"></span><span class="nm">Sổ đảng viên</span></button>' +
-        '<button class="cat' + (h === 'ktgs' ? ' on' : '') + '" data-go="ktgs"><span class="dot" style="background:#b91c1c"></span><span class="nm">Kiểm tra, giám sát</span></button>';
+        '<button class="cat' + (h === 'ktgs' ? ' on' : '') + '" data-go="ktgs"><span class="dot" style="background:#b91c1c"></span><span class="nm">Kiểm tra, giám sát</span></button>'+
+        '<button class="cat' + (h === 'hoatdong' ? ' on' : '') + '" data-go="hoatdong"><span class="dot" style="background:#b91c1c"></span><span class="nm">Hội nghị, tập huấn</span></button>';
     }
     if (isAdmin()) html += '<button class="cat' + (h === 'quantri' ? ' on' : '') + '" data-go="quantri"><span class="dot" style="background:#64748b"></span><span class="nm">Quản trị</span></button>';
     var counts = {};
@@ -262,7 +269,7 @@
     var recent = all.slice().sort(function (a, b) { return (b.createdISO || b.modified || '') < (a.createdISO || a.modified || '') ? -1 : 1; }).slice(0, 8);
     var h = '';
     if (!all.length) h += box('Bắt đầu', '<p class="hint">' + (isAdmin() ? 'Chưa có dữ liệu. Vào <a href="#quantri">Quản trị</a> → "Đồng bộ từ Drive" để nạp các văn bản đang có, sau đó dùng "Nhận văn bản mới" cho văn bản về sau.' : 'Chưa có văn bản nào trong các mục đồng chí được xem.') + '</p>');
-    if (canManage()) { var nw = window.PNQL.openWarnings(); h += box('Quản lý đảng viên', '<div class="page-tools"><button class="hl" data-go="thongke">Thống kê đảng viên</button><button data-go="dangvien">Sổ đảng viên</button><button data-go="ktgs">Kiểm tra, giám sát</button></div>' + (nw ? '<p class="hint warn">Có ' + nw + ' cảnh báo về thời hạn (dự bị đến hạn chuyển chính thức, đợt kiểm tra/giám sát quá tháng).</p>' : '')); }
+    if (canManage()) { var nw = window.PNQL.openWarnings(); h += box('Quản lý đảng viên', '<div class="page-tools"><button class="hl" data-go="thongke">Thống kê đảng viên</button><button data-go="dangvien">Sổ đảng viên</button><button data-go="ktgs">Kiểm tra, giám sát</button><button data-go="hoatdong">Hội nghị, tập huấn</button><button data-go="kekhai">Số liệu kê khai</button><button data-go="dangphi">Sổ đảng phí</button></div>' + (nw ? '<p class="hint warn">Có ' + nw + ' cảnh báo về thời hạn (dự bị đến hạn chuyển chính thức, đợt kiểm tra/giám sát quá tháng).</p>' : '')); }
     if (open.length) h += box('Việc cần triển khai sắp đến hạn', rowsHtml(open), '<div class="page-tools"><button data-go="viec">Xem tất cả</button></div>');
     h += box('Các mục hồ sơ', cards);
     if (recent.length) h += box('Văn bản mới cập nhật', rowsHtml(recent, { where: true }));
@@ -410,8 +417,10 @@
     } else {
       el.innerHTML = '<h3>Thông tin văn bản</h3>' + info + fieldsHtml(d, 'e_', { noCat: true }) +
         '<p class="err" id="dErr"></p><div class="dlg-act">' + (isAdmin() ? '<button class="btn" id="dDel" title="Chỉ xóa khỏi danh mục web, tệp trên Drive giữ nguyên">Gỡ khỏi danh mục</button>' : '') +
+        (canManage() && window.PNQL && window.PNQL.scan ? '<button class="btn green" id="dScan" title="Đọc số liệu trong văn bản và lập phiếu nháp">Đọc số liệu</button>' : '') +
         '<button class="btn" data-view="' + esc(d.id) + '">Xem văn bản</button><button class="btn" id="dClose">Đóng</button><button class="btn primary" id="dSave">Lưu</button></div>';
       bindFields(el, 'e_');
+      if ($('dScan')) $('dScan').addEventListener('click', function () { dlg.close(); window.PNQL.scan(d); });
       $('dSave').addEventListener('click', function () {
         var nd = readFields(el, 'e_', d); nd.id = d.id; nd.cat = d.cat;
         this.disabled = true;
@@ -558,7 +567,7 @@
         '<p class="hint">Web dùng để quản lý: chỉ Quản trị viên và Chi ủy đăng nhập (bằng Gmail). Đảng viên không cần tài khoản. "Được nhập" = được nhận văn bản mới (cần thêm quyền sửa thư mục trên Drive).</p>' +
         '<div id="aUsers">Đang tải…</div>' +
         '<div class="grid2 adduser"><label class="fld"><span>Gmail</span><input id="uEmail" type="email" placeholder="ten@gmail.com"></label><label class="fld"><span>Họ tên</span><input id="uName"></label>' +
-        '<label class="fld"><span>Cấp</span><select id="uRole"><option value="chiuy">Chi ủy</option><option value="admin">Quản trị viên</option></select></label>' +
+        '<label class="fld"><span>Cấp</span><select id="uRole"><option value="chiuy">Chi ủy</option><option value="admin">Quản trị viên</option><option value="dangphi">Phụ trách đảng phí (chỉ Sổ đảng phí)</option></select></label>' +
         '<input type="hidden" id="uExtra" value="">' +
         '<label class="fld chk inline"><input type="checkbox" id="uUp"> Được nhập văn bản</label><div class="dlg-act"><button class="btn primary" id="uAdd">Thêm / cập nhật</button></div></div><p class="err" id="uErr"></p>') +
       box('3. Cấp quyền xem tệp trên Drive',

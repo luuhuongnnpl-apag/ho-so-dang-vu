@@ -43,9 +43,31 @@ service cloud.firestore {
 
     // Sổ đảng viên, kiểm tra – giám sát: chỉ Quản trị viên và Chi ủy
     match /dangvien/{id} {
+      allow read: if role() in ['admin', 'chiuy', 'dangphi'];
+      allow write: if role() in ['admin', 'chiuy'];
+    }
+    // Đảng phí (thu theo tháng, cài đặt) và chi phần trích lại
+    match /dangphi/{id} {
+      allow read, write: if role() in ['admin', 'chiuy', 'dangphi'];
+    }
+    match /chitieu/{id} {
+      allow read, write: if role() in ['admin', 'chiuy', 'dangphi'];
+    }
+    // Xác nhận thông tin
+    match /xacnhan/{id} {
       allow read, write: if role() in ['admin', 'chiuy'];
     }
+    // Đi nước ngoài, nhân thân ở nước ngoài: chỉ Quản trị viên
+    match /nuocngoai/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /nhanthan/{id} {
+      allow read, write: if isAdmin();
+    }
     match /ktgs/{id} {
+      allow read, write: if role() in ['admin', 'chiuy'];
+    }
+    match /hoatdong/{id} {
       allow read, write: if role() in ['admin', 'chiuy'];
     }
 

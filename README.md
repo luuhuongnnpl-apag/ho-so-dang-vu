@@ -18,6 +18,16 @@ Cả hai cấp xem mọi mục (trừ 5, 6), Sổ đảng viên, Kiểm tra – 
 - **Thống kê đảng viên**: số liệu tại bất kỳ ngày nào (tổng số, chính thức/dự bị, giới tính, tuổi đời, tuổi Đảng), tiến độ KTGS theo năm, tỷ lệ bao phủ KTGS nhiệm kỳ và danh sách chưa được KT/GS, cảnh báo (dự bị đến hạn 12 tháng, đợt quá tháng, dữ liệu cần xác nhận), đoạn số liệu dán vào báo cáo, xuất Excel.
 - **Nhập/xuất Excel**: tệp có hai trang tính `DangVien` và `KiemTraGiamSat` (lấy mẫu bằng nút Xuất Excel). Nhập lại cùng "Mã" sẽ cập nhật, không tạo trùng.
 - Dữ liệu đảng viên chỉ nằm trong Firestore, **không đưa lên GitHub**.
+- **Kiểm tra, giám sát → Theo từng đảng viên**: ma trận đảng viên × năm, tình trạng nhiệm kỳ (đã / có kế hoạch / chưa), số lần tham gia tổ KT/GS.
+- **Hội nghị, tập huấn**: điểm danh từng người (có mặt / vắng + lý do / không thuộc diện), tỷ lệ tham dự, số lần tham gia của từng đảng viên.
+- **Số liệu kê khai theo kỳ** (tháng, quý, năm, nhiệm kỳ, tùy chọn): biến động đảng viên (đầu kỳ, kết nạp, chuyển đến, chuyển đi, cuối kỳ, chính thức/dự bị), KTGS trong kỳ và danh sách chưa được KT/GS, đi nước ngoài – nhân thân, đảng phí; đoạn văn dán báo cáo, xuất Excel.
+- **Sổ đảng phí**: mức đóng, đánh dấu nộp theo tháng, nộp cấp trên, phần trích lại theo tỷ lệ cài đặt (điền theo văn bản hướng dẫn hiện hành), chi phần trích lại, số dư; đọc bảng thu từ Excel thành phiếu nháp; lưới tình hình nộp cả năm; xuất Excel.
+- **Đi nước ngoài, nhân thân** (chỉ Quản trị viên): chuyến đi (nước, mục đích, thời gian, đã báo cáo Chi bộ), số nhân thân ở nước ngoài. Chi tiết vẫn lưu ở mục 6 trên Drive.
+- **Xác nhận thông tin**: sổ theo dõi đề nghị xác nhận (ngày nhận, ngày trả, văn bản).
+- **Phiếu nháp từ văn bản** (nút "Đọc số liệu" trong thông tin văn bản): web đọc biên bản (có mặt/vắng), kế hoạch/báo cáo KTGS (người, tháng), quyết định (kết nạp, công nhận chính thức, chuyển sinh hoạt, cử đi nước ngoài) → đề xuất; chỉ mục được chọn và bấm lưu mới vào sổ.
+- Tài khoản **Phụ trách đảng phí**: chỉ vào được Sổ đảng phí.
+
+**Sau mỗi lần cập nhật web có thêm sổ mới, dán lại `firestore.rules` vào Firebase → Firestore → Rules → Publish.**
 
 ## Cài đặt (một lần, khoảng 20 phút) — làm bằng tài khoản `luuhuong.dhnv@gmail.com`
 
@@ -63,7 +73,8 @@ Nếu tạo thêm thư mục cấp 1 trong `HỒ SƠ ĐẢNG VỤ 2025-2027`, th
 | `index.html`, `css/style.css` | Giao diện (theo kiểu Phúc Nguyên Digital) |
 | `js/config.js` | Cấu hình Firebase, thư mục Drive, danh mục, phân quyền |
 | `js/app.js` | Ứng dụng: đăng nhập, danh mục, tìm kiếm, nhận văn bản, việc triển khai, quản trị |
-| `js/quanly.js` | Sổ đảng viên, kiểm tra – giám sát, thống kê, nhập/xuất Excel |
+| `js/quanly.js` | Sổ đảng viên, kiểm tra – giám sát, hội nghị – tập huấn, thống kê, nhập/xuất Excel |
+| `js/kekhai.js` | Số liệu kê khai theo kỳ, sổ đảng phí, đi nước ngoài – nhân thân, xác nhận thông tin, phiếu nháp từ văn bản |
 | `js/parse.js` | Nhận diện số ký hiệu, ngày, loại, cơ quan, trích yếu; gợi ý mục; tìm kiếm không dấu |
 | `js/extract.js` | Đọc chữ PDF/Word/Excel ngay trên máy |
 | `js/drive.js` | Gọi Google Drive API |
