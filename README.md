@@ -8,14 +8,16 @@ Web quản lý văn bản đảng của Chi bộ: **nhận văn bản mới** (k
 
 ## Phân quyền
 
-| Cấp | Xem các mục | Ghi chú |
-|---|---|---|
-| Quản trị viên | Tất cả (trừ 5, 6) | `luuhuong.dhnv@gmail.com`, `luuhuong.nnpl@gmail.com` là quản trị viên gốc |
-| Chi ủy | Tất cả (trừ 5, 6) | |
-| Đảng viên | 9, 10, 12, 14, 15, 16 | + mục cấp thêm từng người (vd 11) |
+Web là công cụ quản lý: chỉ **Quản trị viên** (`luuhuong.dhnv@gmail.com`, `luuhuong.nnpl@gmail.com` và người được thêm) và **Chi ủy** đăng nhập. Đảng viên không có tài khoản.
+Cả hai cấp xem mọi mục (trừ 5, 6), Sổ đảng viên, Kiểm tra – giám sát, Thống kê. Chỉ Quản trị viên vào trang Quản trị; ô "Được nhập văn bản" cho phép Chi ủy dùng trang Nhận văn bản.
 
-Ô "Được nhập văn bản" cho phép một tài khoản dùng trang Nhận văn bản (người đó còn cần quyền **sửa** thư mục trên Drive).
-Đổi bảng quyền: sửa `CATEGORIES` trong `js/config.js` **và** hàm `canCat` trong `firestore.rules` cho khớp.
+## Quản lý đảng viên và thống kê tự động
+
+- **Sổ đảng viên**: họ tên, giới tính, năm sinh, ngày vào Đảng, ngày chính thức, chuyển đến/chuyển đi, chức vụ, người theo dõi (dự bị). Không lưu số CCCD.
+- **Kiểm tra, giám sát**: mỗi đợt một dòng (năm, loại, đảng viên, nội dung, tổ, tháng, tình trạng, kết quả, văn bản liên quan trong kho).
+- **Thống kê đảng viên**: số liệu tại bất kỳ ngày nào (tổng số, chính thức/dự bị, giới tính, tuổi đời, tuổi Đảng), tiến độ KTGS theo năm, tỷ lệ bao phủ KTGS nhiệm kỳ và danh sách chưa được KT/GS, cảnh báo (dự bị đến hạn 12 tháng, đợt quá tháng, dữ liệu cần xác nhận), đoạn số liệu dán vào báo cáo, xuất Excel.
+- **Nhập/xuất Excel**: tệp có hai trang tính `DangVien` và `KiemTraGiamSat` (lấy mẫu bằng nút Xuất Excel). Nhập lại cùng "Mã" sẽ cập nhật, không tạo trùng.
+- Dữ liệu đảng viên chỉ nằm trong Firestore, **không đưa lên GitHub**.
 
 ## Cài đặt (một lần, khoảng 20 phút) — làm bằng tài khoản `luuhuong.dhnv@gmail.com`
 
@@ -35,7 +37,8 @@ Web quản lý văn bản đảng của Chi bộ: **nhận văn bản mới** (k
 
 1. Đăng nhập bằng `luuhuong.dhnv@gmail.com` → **Quản trị** → **Đồng bộ từ Drive** (nạp toàn bộ văn bản đang có, chỉ đọc, không sửa/xóa gì trên Drive).
 2. **Đọc nội dung các văn bản chưa đọc** để tìm được toàn văn. Đánh dấu "kèm nhận dạng chữ bản scan" nếu muốn đọc cả bản scan (chậm hơn).
-3. **Tài khoản**: thêm Gmail từng đồng chí, chọn cấp. Sau đó bấm **Cấp quyền xem trên Drive theo danh sách** để mỗi người mở được tệp (chỉ xem, đúng các mục theo cấp, không bao giờ cấp thư mục gốc hay mục 5, 6, không gửi thư báo). Khi bớt người, gỡ quyền của họ trực tiếp trên Drive.
+3. **Tài khoản** (nếu cần): thêm Gmail các đồng chí Chi ủy, rồi bấm **Cấp quyền xem trên Drive theo danh sách** (chỉ xem, không bao giờ cấp thư mục gốc hay mục 5, 6).
+4. **Sổ đảng viên → Nhập từ Excel**: nạp tệp dữ liệu ban đầu; xử lý các dòng "Cần xác nhận" ở trang Thống kê.
 
 ## Nhận văn bản mới
 
@@ -60,6 +63,7 @@ Nếu tạo thêm thư mục cấp 1 trong `HỒ SƠ ĐẢNG VỤ 2025-2027`, th
 | `index.html`, `css/style.css` | Giao diện (theo kiểu Phúc Nguyên Digital) |
 | `js/config.js` | Cấu hình Firebase, thư mục Drive, danh mục, phân quyền |
 | `js/app.js` | Ứng dụng: đăng nhập, danh mục, tìm kiếm, nhận văn bản, việc triển khai, quản trị |
+| `js/quanly.js` | Sổ đảng viên, kiểm tra – giám sát, thống kê, nhập/xuất Excel |
 | `js/parse.js` | Nhận diện số ký hiệu, ngày, loại, cơ quan, trích yếu; gợi ý mục; tìm kiếm không dấu |
 | `js/extract.js` | Đọc chữ PDF/Word/Excel ngay trên máy |
 | `js/drive.js` | Gọi Google Drive API |

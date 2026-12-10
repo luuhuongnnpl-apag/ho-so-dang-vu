@@ -41,6 +41,13 @@
   firebase.initializeApp(C.FIREBASE);
   auth = firebase.auth(); db = firebase.firestore();
   db.settings({ ignoreUndefinedProperties: true, merge: true });
+  function canManage() { return S.role === 'admin' || S.role === 'chiuy'; }
+  if (window.PNQL) window.PNQL.init({
+    db: db, esc: esc, today: today, vnDate: vnDate, fold: P.fold, ts: ts, email: function () { return S.user.email; },
+    crumbs: function (l) { crumbs(l); renderNav(); }, box: box, status: status, route: function () { route(); },
+    docs: function () { return allDocs(); }, xlsx: function () { return X.loadXlsx(); },
+    dlg: function () { var d = $('dlgDoc'); $('dlgDocIn').innerHTML = ''; return d; }
+  });
 
   function provider(withDrive) {
     var p = new firebase.auth.GoogleAuthProvider();
@@ -107,7 +114,8 @@
       return db.collection('docs').where('cat', '==', c.no).get().then(function (qs) {
         qs.forEach(function (s) { var d = s.data(); d.id = s.id; S.docs[s.id] = d; });
       });
-    })).then(function () { status(''); renderNav(); renderStats(); });
+    })).then(function () { return canManage() && window.PNQL ? window.PNQL.load() : null; })
+      .then(function () { status(''); renderNav(); renderStats(); });
   }
   function allDocs() { return Object.keys(S.docs).map(function (k) { return S.docs[k]; }); }
   function loadTexts() {
@@ -150,6 +158,7 @@
     if (h === 'nhan') return pageInbox();
     if (h === 'viec') return pageTasks();
     if (h === 'quantri') return pageAdmin();
+    if (/^(thongke|dangvien|ktgs)$/.test(h)) return canManage() ? window.PNQL.page(h) : pageHome();
     pageHome();
   }
   window.addEventListener('hashchange', function () { if (S.role) route(); });
@@ -161,6 +170,12 @@
     if (canWrite()) html += '<button class="cat' + (h === 'nhan' ? ' on' : '') + '" data-go="nhan"><span class="dot" style="background:var(--forest)"></span><span class="nm"><b>Nhận văn bản mới</b></span></button>';
     var open = allDocs().filter(function (d) { return d.tk && d.tk.can && !d.tk.xong; }).length;
     html += '<button class="cat' + (h === 'viec' ? ' on' : '') + '" data-go="viec"><span class="dot" style="background:var(--gold)"></span><span class="nm">Việc cần triển khai</span>' + (open ? '<span class="n">' + open + '</span>' : '') + '</button>';
+    if (canManage()) {
+      var nw = window.PNQL.openWarnings();
+      html += '<button class="cat' + (h === 'thongke' ? ' on' : '') + '" data-go="thongke"><span class="dot" style="background:#b91c1c"></span><span class="nm"><b>Thống kê đảng viên</b></span>' + (nw ? '<span class="n red">' + nw + '</span>' : '') + '</button>' +
+        '<button class="cat' + (h === 'dangvien' ? ' on' : '') + '" data-go="dangvien"><span class="dot" style="background:#b91c1c"></span><span class="nm">Sổ đảng viên</span></button>' +
+        '<button class="cat' + (h === 'ktgs' ? ' on' : '') + '" data-go="ktgs"><span class="dot" style="background:#b91c1c"></span><span class="nm">Kiểm tra, giám sát</span></button>';
+    }
     if (isAdmin()) html += '<button class="cat' + (h === 'quantri' ? ' on' : '') + '" data-go="quantri"><span class="dot" style="background:#64748b"></span><span class="nm">Quản trị</span></button>';
     var counts = {};
     allDocs().forEach(function (d) { counts[d.cat] = (counts[d.cat] || 0) + 1; });
@@ -247,6 +262,7 @@
     var recent = all.slice().sort(function (a, b) { return (b.createdISO || b.modified || '') < (a.createdISO || a.modified || '') ? -1 : 1; }).slice(0, 8);
     var h = '';
     if (!all.length) h += box('Bắt đầu', '<p class="hint">' + (isAdmin() ? 'Chưa có dữ liệu. Vào <a href="#quantri">Quản trị</a> → "Đồng bộ từ Drive" để nạp các văn bản đang có, sau đó dùng "Nhận văn bản mới" cho văn bản về sau.' : 'Chưa có văn bản nào trong các mục đồng chí được xem.') + '</p>');
+    if (canManage()) { var nw = window.PNQL.openWarnings(); h += box('Quản lý đảng viên', '<div class="page-tools"><button class="hl" data-go="thongke">Thống kê đảng viên</button><button data-go="dangvien">Sổ đảng viên</button><button data-go="ktgs">Kiểm tra, giám sát</button></div>' + (nw ? '<p class="hint warn">Có ' + nw + ' cảnh báo về thời hạn (dự bị đến hạn chuyển chính thức, đợt kiểm tra/giám sát quá tháng).</p>' : '')); }
     if (open.length) h += box('Việc cần triển khai sắp đến hạn', rowsHtml(open), '<div class="page-tools"><button data-go="viec">Xem tất cả</button></div>');
     h += box('Các mục hồ sơ', cards);
     if (recent.length) h += box('Văn bản mới cập nhật', rowsHtml(recent, { where: true }));
@@ -539,14 +555,14 @@
         '<p class="hint">Quét toàn bộ thư mục "HỒ SƠ ĐẢNG VỤ 2025-2027" (trừ mục 5, 6), thêm văn bản chưa có vào danh mục, cập nhật tên/đường dẫn văn bản đã có. Không sửa, không xóa tệp nào trên Drive.</p>' +
         '<div class="page-tools"><button class="hl" id="aSync">Đồng bộ từ Drive</button><button id="aText">Đọc nội dung các văn bản chưa đọc (' + noText + ')</button><label class="fld chk inline"><input type="checkbox" id="aOcr"> kèm nhận dạng chữ bản scan (chậm)</label></div><pre id="aLog" class="log" hidden></pre>') +
       box('2. Tài khoản được phép đăng nhập',
-        '<p class="hint">Mỗi đồng chí đăng nhập bằng Gmail. Thêm Gmail và cấp quyền ở đây. Chi ủy xem các mục 0–4, 7, 8, 11, 13, 17; Đảng viên xem mục 9, 10, 12, 14, 15, 16 (+ mục cấp thêm). "Được nhập" = được nhận văn bản mới (cần thêm quyền sửa thư mục trên Drive).</p>' +
+        '<p class="hint">Web dùng để quản lý: chỉ Quản trị viên và Chi ủy đăng nhập (bằng Gmail). Đảng viên không cần tài khoản. "Được nhập" = được nhận văn bản mới (cần thêm quyền sửa thư mục trên Drive).</p>' +
         '<div id="aUsers">Đang tải…</div>' +
         '<div class="grid2 adduser"><label class="fld"><span>Gmail</span><input id="uEmail" type="email" placeholder="ten@gmail.com"></label><label class="fld"><span>Họ tên</span><input id="uName"></label>' +
-        '<label class="fld"><span>Cấp</span><select id="uRole"><option value="dangvien">Đảng viên</option><option value="chiuy">Chi ủy</option><option value="admin">Quản trị viên</option></select></label>' +
-        '<label class="fld"><span>Mục cấp thêm (số, cách nhau dấu phẩy)</span><input id="uExtra" placeholder="vd 11"></label>' +
+        '<label class="fld"><span>Cấp</span><select id="uRole"><option value="chiuy">Chi ủy</option><option value="admin">Quản trị viên</option></select></label>' +
+        '<input type="hidden" id="uExtra" value="">' +
         '<label class="fld chk inline"><input type="checkbox" id="uUp"> Được nhập văn bản</label><div class="dlg-act"><button class="btn primary" id="uAdd">Thêm / cập nhật</button></div></div><p class="err" id="uErr"></p>') +
       box('3. Cấp quyền xem tệp trên Drive',
-        '<p class="hint">Để mở được văn bản, mỗi đồng chí cần quyền xem trên Drive. Nút dưới đây cấp quyền <b>chỉ xem</b> cho từng Gmail, đúng các mục theo cấp (không bao giờ cấp thư mục gốc, mục 5, 6), không gửi thư báo. Khi bớt người hoặc hạ cấp, gỡ quyền trực tiếp trên Drive.</p>' +
+        '<p class="hint">Để mở được văn bản, đồng chí Chi ủy cần quyền xem trên Drive. Nút dưới đây cấp quyền <b>chỉ xem</b> cho các Gmail trong danh sách (không bao giờ cấp thư mục gốc, mục 5, 6), không gửi thư báo. Khi bớt người, gỡ quyền trực tiếp trên Drive.</p>' +
         '<div class="page-tools"><button id="aGrant">Cấp quyền xem trên Drive theo danh sách</button></div><pre id="aLog2" class="log" hidden></pre>');
     loadUsers();
     $('aSync').addEventListener('click', function () { runJob(this, 'aLog', syncDrive); });
@@ -647,8 +663,8 @@
     db.collection('allow').get().then(function (qs) {
       var list = []; qs.forEach(function (s) { var u = s.data(); u.email = s.id; list.push(u); });
       S.users = list.sort(function (a, b) { return (a.name || '').localeCompare(b.name || '', 'vi'); });
-      $('aUsers').innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Họ tên</th><th>Gmail</th><th>Cấp</th><th>Mục thêm</th><th>Nhập VB</th><th></th></tr></thead><tbody>' + list.map(function (u) {
-        return '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(C.ROLE_LABEL[u.role] || u.role) + '</td><td>' + esc((u.extra || []).join(', ')) + '</td><td>' + (u.upload ? '✓' : '') + '</td><td><button class="sbtn" data-ed="' + esc(u.email) + '">Sửa</button> <button class="sbtn" data-rm="' + esc(u.email) + '">Xóa</button></td></tr>';
+      $('aUsers').innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Họ tên</th><th>Gmail</th><th>Cấp</th><th>Nhập VB</th><th></th></tr></thead><tbody>' + list.map(function (u) {
+        return '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(C.ROLE_LABEL[u.role] || u.role) + '</td><td>' + (u.upload ? '✓' : '') + '</td><td><button class="sbtn" data-ed="' + esc(u.email) + '">Sửa</button> <button class="sbtn" data-rm="' + esc(u.email) + '">Xóa</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="empty">Chưa có tài khoản nào (ngoài quản trị viên gốc).</p>';
       $('aUsers').querySelectorAll('[data-ed]').forEach(function (b) {
         b.addEventListener('click', function () {

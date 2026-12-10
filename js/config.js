@@ -40,7 +40,7 @@ window.PN_CONFIG = {
     { no: 17, id: "15LEyDykcRmttGT_nOMeshs8ADrH-WNVB", name: "Báo cáo các loại",           tiers: ["admin", "chiuy"] }
   ],
 
-  ROLE_LABEL: { admin: "Quản trị viên", chiuy: "Chi ủy", dangvien: "Đảng viên" },
+  ROLE_LABEL: { admin: "Quản trị viên", chiuy: "Chi ủy", dangvien: "Đảng viên" }, // web chỉ dùng admin, chiuy
 
   // Giới hạn chữ lưu để tìm toàn văn (mỗi văn bản)
   TEXT_LIMIT: 60000
